@@ -1,8 +1,9 @@
-import { prisma } from "../../lib/prisma";
+import { prisma } from "../../lib/prisma.ts";
 import { compare, hash } from "bcrypt";
 import { randomUUID } from "crypto";
 import type { FastifyInstance } from "fastify";
-import { sign } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
+const { sign } = jwt;
 import { z } from "zod";
 
 const requestUserBodyCreate = z.object({

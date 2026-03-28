@@ -1,8 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import Organizations from "./organizations";
 import Users from "./users";
-import { verify } from "jsonwebtoken";
-import { prisma } from "../../lib/prisma";
+import jwt from "jsonwebtoken";
+const { verify } = jwt;
+import { prisma } from "../../lib/prisma.ts";
 import Auth from "./Auth";
 import Projects from "./projects";
 import ApiVersions from "./api-versions";

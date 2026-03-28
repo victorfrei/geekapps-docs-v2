@@ -1,6 +1,6 @@
 import Fastify from "fastify";
-import { Protected } from "./routes/protected";
-import { Public } from "./routes/public";
+import { Protected } from "./routes/protected/index.ts";
+import { Public } from "./routes/public/index.ts";
 
 const app = Fastify({
   logger: true,

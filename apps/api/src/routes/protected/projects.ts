@@ -1,4 +1,4 @@
-import { prisma } from "../../lib/prisma";
+import { prisma } from "../../lib/prisma.ts";
 import type { FastifyInstance } from "fastify";
 import z from "zod";
 
