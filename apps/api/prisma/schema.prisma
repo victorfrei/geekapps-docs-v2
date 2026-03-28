@@ -1,0 +1,308 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Plan {
+  FREE
+  BASIC
+  PRO
+}
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum HttpMethod {
+  GET
+  POST
+  PUT
+  PATCH
+  DELETE
+}
+
+enum ParameterLocation {
+  PATH
+  QUERY
+  HEADER
+  BODY
+}
+
+enum Environment {
+  Sandbox
+  Production
+}
+
+enum MemberRole {
+  owner
+  admin
+  editor
+  viewer
+}
+
+enum ActivityStatus {
+  success
+  pending
+  failed
+}
+
+// ─── Auth / Users ─────────────────────────────────────────────────────────────
+
+model Session {
+  id         String   @id @default(uuid())
+  user       User     @relation(fields: [user_id], references: [id])
+  user_id    String
+  user_agent String?
+  ip_address String?
+  created_at DateTime @default(now())
+  expires_at DateTime
+}
+
+model User {
+  id            String @id @default(uuid())
+  name          String
+  email         String @unique
+  password_hash String
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  memberships      OrganizationMember[]
+  sessions         Session[]
+  created_projects Project[]            @relation("created_by")
+  updated_projects Project[]            @relation("updated_by")
+
+  @@map("users")
+}
+
+// ─── Organizations ────────────────────────────────────────────────────────────
+
+model Organization {
+  id            String  @id @default(uuid())
+  name          String
+  slug          String  @unique
+  custom_domain String? @unique
+
+  plan   Plan               @default(FREE)
+  status OrganizationStatus @default(ACTIVE)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  members  OrganizationMember[]
+  projects Project[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id String @id @default(uuid())
+
+  organization_id String
+  user_id         String
+
+  role OrganizationRole
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  organization Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([organization_id, user_id])
+  @@map("organization_members")
+}
+
+// ─── Projects / API Docs ──────────────────────────────────────────────────────
+
+model Project {
+  id String @id @default(uuid())
+
+  organization_id String
+  name            String
+  slug            String @unique
+
+  description String?
+
+  created_by    User?   @relation("created_by", fields: [created_by_id], references: [id])
+  created_by_id String?
+
+  updated_by    User?   @relation("updated_by", fields: [updated_by_id], references: [id])
+  updated_by_id String?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  organization Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade)
+
+  versions ApiVersion[]
+
+  @@unique([organization_id, slug])
+}
+
+model ApiVersion {
+  id String @id @default(uuid())
+
+  organization_id String
+  project_id      String
+
+  version    String
+  is_default Boolean @default(false)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  routes Route[]
+
+  @@unique([project_id, version])
+}
+
+model Route {
+  id String @id @default(uuid())
+
+  organization_id String
+  api_version_id  String
+
+  method HttpMethod
+  path   String
+
+  title       String
+  description String?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  api_version ApiVersion @relation(fields: [api_version_id], references: [id], onDelete: Cascade)
+
+  parameters Parameter[]
+  responses  Response[]
+
+  @@unique([api_version_id, method, path])
+}
+
+model Parameter {
+  id String @id @default(uuid())
+
+  organization_id String
+  route_id        String
+
+  name     String
+  type     String
+  required Boolean @default(false)
+
+  location ParameterLocation
+
+  description String?
+  example     String?
+
+  created_at DateTime @default(now())
+
+  route Route @relation(fields: [route_id], references: [id], onDelete: Cascade)
+}
+
+model Response {
+  id String @id @default(uuid())
+
+  organization_id String
+  route_id        String
+
+  status_code Int
+  description String?
+
+  body_schema Json?
+  example     Json?
+
+  created_at DateTime @default(now())
+
+  route Route @relation(fields: [route_id], references: [id], onDelete: Cascade)
+
+  @@unique([route_id, status_code])
+}
+
+// ─── Documents (geekapps-docs) ────────────────────────────────────────────────
+
+model Documents {
+  id              String        @id @default(cuid())
+  name            String
+  description     String        @default("")
+  environment     Environment   @default(Sandbox)
+  domain          String?       @unique
+  subdomain       String?       @unique
+  config          Json?
+  configPublished Json?
+  organizationId  String
+  pages           Pages[]
+  activityLogs    ActivityLogs[]
+  pageViews       PageViews[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Members {
+  id             String     @id @default(cuid())
+  name           String
+  email          String
+  role           MemberRole @default(viewer)
+  organizationId String
+  createdAt      DateTime   @default(now())
+
+  @@unique([organizationId, email])
+}
+
+model ActivityLogs {
+  id             String         @id @default(cuid())
+  action         String
+  source         String         @default("dashboard-editor")
+  status         ActivityStatus @default(success)
+  filesChanged   String[]
+  log            String[]
+  memberName     String
+  organizationId String
+  documentId     String?
+  document       Documents?     @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+}
+
+model PageViews {
+  id         String    @id @default(cuid())
+  date       DateTime  @db.Date
+  views      Int       @default(0)
+  visitors   Int       @default(0)
+  searches   Int       @default(0)
+  documentId String
+  document   Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, date])
+}
+
+model Pages {
+  id         String    @id @default(cuid())
+  slug       String
+  title      String
+  order      Int       @default(0)
+  content    Json?
+  published  Json?
+  documentId String
+  document   Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([documentId, slug])
+}

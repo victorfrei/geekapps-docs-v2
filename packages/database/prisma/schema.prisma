@@ -1,0 +1,130 @@
+// Learn more about Prisma schema: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Organizations ────────────────────────────────────────────────────────────
+
+model Organizations {
+  id           String         @id @default(cuid())
+  name         String
+  slug         String         @unique
+  description  String         @default("")
+  documents    Documents[]
+  members      Members[]
+  activityLogs ActivityLogs[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+// ─── Documents (formerly Project) ────────────────────────────────────────────
+// Identified by domain OR subdomain — no baseUrl needed.
+// config:          draft DocSiteConfig — updated on every auto-save
+// configPublished: snapshot of config at last publish — null until first publish
+
+model Documents {
+  id              String         @id @default(cuid())
+  name            String
+  description     String         @default("")
+  environment     Environment    @default(Sandbox)
+  domain          String?        @unique
+  subdomain       String?        @unique
+  config          Json?
+  configPublished Json?
+  organizationId  String
+  organization    Organizations  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  pages           Pages[]
+  activityLogs    ActivityLogs[]
+  pageViews       PageViews[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+enum Environment {
+  Sandbox
+  Production
+}
+
+// ─── Members ──────────────────────────────────────────────────────────────────
+
+model Members {
+  id             String        @id @default(cuid())
+  name           String
+  email          String
+  role           MemberRole    @default(viewer)
+  organizationId String
+  organization   Organizations @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+
+  @@unique([organizationId, email])
+}
+
+enum MemberRole {
+  owner
+  admin
+  editor
+  viewer
+}
+
+// ─── ActivityLogs ─────────────────────────────────────────────────────────────
+
+model ActivityLogs {
+  id             String         @id @default(cuid())
+  action         String
+  source         String         @default("dashboard-editor")
+  status         ActivityStatus @default(success)
+  filesChanged   String[]
+  log            String[]
+  memberName     String
+  organizationId String
+  organization   Organizations  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  documentId     String?
+  document       Documents?     @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+}
+
+enum ActivityStatus {
+  success
+  pending
+  failed
+}
+
+// ─── PageViews ────────────────────────────────────────────────────────────────
+// Daily aggregate — one row per document per day.
+
+model PageViews {
+  id         String    @id @default(cuid())
+  date       DateTime  @db.Date
+  views      Int       @default(0)
+  visitors   Int       @default(0)
+  searches   Int       @default(0)
+  documentId String
+  document   Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, date])
+}
+
+// ─── Pages ────────────────────────────────────────────────────────────────────
+// content:   draft EditorBlock[] — updated on every save action
+// published: snapshot of blocks at last publish — null until first publish
+
+model Pages {
+  id         String    @id @default(cuid())
+  slug       String
+  title      String
+  order      Int       @default(0)
+  content    Json?
+  published  Json?
+  documentId String
+  document   Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([documentId, slug])
+}

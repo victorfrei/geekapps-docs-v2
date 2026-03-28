@@ -1,0 +1,27 @@
+{
+  "name": "geekapps",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "format": "turbo run format",
+    "db:generate": "turbo run db:generate --filter=@geekapps/database",
+    "db:migrate": "turbo run db:migrate --filter=@geekapps/database",
+    "db:seed": "turbo run db:seed --filter=@geekapps/database",
+    "db:studio": "turbo run db:studio --filter=@geekapps/database"
+  },
+  "packageManager": "bun@1.2.18",
+  "devDependencies": {
+    "turbo": "^2.5.4"
+  },
+  "trustedDependencies": [
+    "@geekapps/database",
+    "@prisma/engines",
+    "bcrypt",
+    "esbuild",
+    "msw",
+    "prisma"
+  ]
+}
